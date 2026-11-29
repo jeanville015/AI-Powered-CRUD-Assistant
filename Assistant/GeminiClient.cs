@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using Google.GenAI;
 using Google.GenAI.Types;
 using Microsoft.Extensions.Options;
@@ -45,13 +46,38 @@ namespace TaskManagerApi.Assistant
                 Tools = [TaskToolDefinitions.Create()]
             };
 
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            deadline.CancelAfter(TimeSpan.FromSeconds(30));
+
             try
             {
-                return await _client.Models.GenerateContentAsync(_model, message, config, cancellationToken);
+                return await _client.Models.GenerateContentAsync(_model, message, config, deadline.Token);
+            }
+            catch (OperationCanceledException exception)
+                when (deadline.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+            {
+                throw new HttpRequestException(
+                    "Gemini did not respond within 30 seconds. Please try again.",
+                    exception,
+                    HttpStatusCode.GatewayTimeout);
             }
             catch (ApiException exception)
             {
-                throw new HttpRequestException("Gemini could not complete the request.", exception);
+                var (status, detail) = exception.StatusCode switch
+                {
+                    503 => (HttpStatusCode.ServiceUnavailable, exception.Message.Split('\n', 2)[0].Trim()),
+                    504 => (HttpStatusCode.GatewayTimeout, "Gemini did not respond in time. Please try again."),
+                    _ => (HttpStatusCode.BadGateway, "Gemini could not complete the request.")
+                };
+
+                throw new HttpRequestException(detail, exception, status);
+            }
+            catch (HttpRequestException exception)
+            {
+                throw new HttpRequestException(
+                    "Gemini could not be reached. Please try again later.",
+                    exception,
+                    HttpStatusCode.ServiceUnavailable);
             }
         }
 
