@@ -32,8 +32,7 @@ namespace TaskManagerApi.Controllers
         }
 
         [HttpPost]
-        public async Task<ActionResult<TaskItem>> Create(
-            [FromBody] TaskRequest request, CancellationToken cancellationToken)
+        public async Task<ActionResult<TaskItem>> Create([FromBody] TaskRequest request, CancellationToken cancellationToken)
         {
             var task = request.ToTaskItem();
             task.Id = await _tasks.CreateAsync(task, cancellationToken);
@@ -42,16 +41,14 @@ namespace TaskManagerApi.Controllers
         }
 
         [HttpPut("{id:int}")]
-        public async Task<IActionResult> Replace(
-            int id, [FromBody] TaskRequest request, CancellationToken cancellationToken)
+        public async Task<IActionResult> Replace(int id, [FromBody] TaskRequest request, CancellationToken cancellationToken)
         {
             var updated = await _tasks.ReplaceAsync(id, request.ToTaskItem(), cancellationToken);
             return updated ? NoContent() : NotFound();
         }
 
         [HttpDelete("{id:int}")]
-        public async Task<IActionResult> Delete(
-            int id, CancellationToken cancellationToken)
+        public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
         {
             var deleted = await _tasks.DeleteAsync(id, cancellationToken);
             return deleted ? NoContent() : NotFound();
